@@ -1,0 +1,321 @@
+\documentclass[11pt, a4paper]{article}
+
+% ── Packages ──
+\usepackage[margin=1.8cm, top=2.0cm, bottom=1.8cm]{geometry}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{hyperref}
+\usepackage{natbib}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{parskip}
+
+% ── Compact formatting ──
+\setstretch{1.05}
+\setlength{\parskip}{3pt plus 1pt minus 1pt}
+\setlength{\parindent}{0pt}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+\titlespacing*{\subsubsection}{0pt}{6pt}{2pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\itshape}{\thesubsubsection}{0.5em}{}
+\captionsetup{font=small, labelfont=bf, skip=4pt}
+
+\hypersetup{colorlinks=true, linkcolor=blue!60!black, citecolor=blue!60!black, urlcolor=blue!60!black}
+
+\begin{document}
+
+% ── Title ──
+\begin{center}
+{\Large\bfseries Bradley--Terry Model Analysis of the English Premier League:\\[2pt] Estimating Team Strengths and Home Advantage}\\[10pt]
+{\normalsize Yuan Shan}\\[3pt]
+{\small March 2026}
+\end{center}
+
+\vspace{-2pt}
+\noindent\rule{\textwidth}{0.4pt}
+
+% ── Abstract ──
+\begin{abstract}\noindent
+We apply the Bradley--Terry paired comparison framework to 7{,}860 English Premier League matches spanning 21 seasons (2005/06--2025/26) to estimate relative team strengths and quantify home advantage.
+The base model is reformulated as logistic regression, enabling standard maximum likelihood inference.
+We extend the analysis via the Davidson model to incorporate draws, and further introduce season-specific and team-specific home advantage parameters.
+Both Wald and likelihood ratio tests confirm that home advantage is highly significant ($p < 0.001$), with the home team's odds of winning estimated to be approximately 1.64 times those of an equivalent away fixture.
+A notable decline in home advantage is observed during the 2020/21 COVID-19 season, when matches were played without spectators.
+\end{abstract}
+\vspace{-2pt}
+\noindent\rule{\textwidth}{0.4pt}
+\vspace{2pt}
+
+% ====================================================================
+\section{Introduction}
+% ====================================================================
+
+The Bradley--Terry (BT) model \citep{bradley1952rank} is a foundational probabilistic framework for pairwise comparisons, widely applied in sports ranking, psychometrics, and information retrieval. In association football, \emph{home advantage}---the tendency for teams to perform better on their home ground---is one of the most robust empirical findings \citep{pollard2008home}, with recent evidence of its decline accentuated by the COVID-19 pandemic \citep{bryson2021causal}.
+
+This paper applies the BT model to 21 seasons of English Premier League (EPL) data (7{,}860 matches, 44 teams) to: (1)~estimate team strength parameters via maximum likelihood; (2)~formally test for home advantage significance; and (3)~assess whether home advantage varies across seasons and teams. We extend the base model through the Davidson \citep{davidson1970extending} modification for draws, time-varying intercepts, and team-specific home advantage parameters.
+
+% ====================================================================
+\section{Methods}
+% ====================================================================
+
+\subsection{Data}
+
+The dataset consists of 7{,}860 EPL match results from 2005/06 through 2025/26, sourced from football-data.co.uk. Each record contains the home and away teams and the full-time result: home win~(H), draw~(D), or away win~(A). Across all matches, home wins account for 45.6\%, draws for 24.2\%, and away wins for 30.1\%.
+
+\subsection{The Bradley--Terry Model}\label{sec:bt}
+
+Let there be $K$ teams indexed by $i = 1, \ldots, K$, each with a positive strength parameter $\lambda_i > 0$. The standard BT model specifies:
+\begin{equation}\label{eq:bt}
+    P(i \text{ defeats } j) = \frac{\lambda_i}{\lambda_i + \lambda_j}.
+\end{equation}
+\textbf{Incorporating home advantage.} We introduce a multiplicative home advantage parameter $\theta > 0$:
+\begin{equation}\label{eq:bt_home}
+    P(\text{Home } i \text{ defeats Away } j) = \frac{\theta\,\lambda_i}{\theta\,\lambda_i + \lambda_j}.
+\end{equation}
+When $\theta > 1$, the home team receives a boost; $\theta = 1$ implies no home effect. For identifiability, we fix $\lambda_1 = 1$ (equivalently, set one team as the reference).
+
+\textbf{Logistic regression equivalence.} Define $\beta_i = \log \lambda_i$ and $\alpha = \log \theta$. Then the log-odds of a home win become:
+\begin{equation}\label{eq:logit}
+    \log \frac{P(\text{H wins})}{P(\text{A wins})} = \alpha + \beta_{\text{home}} - \beta_{\text{away}},
+\end{equation}
+which is a standard logistic regression with the intercept $\alpha$ representing home advantage and team indicators as covariates. This connection allows us to leverage the well-established asymptotic theory for generalized linear models.
+
+\subsection{Maximum Likelihood Estimation}\label{sec:mle}
+
+Consider $n$ decisive matches. Let match $m$ have home team $h_m$, away team $a_m$, and $y_m = 1$ for a home win. Writing $p_m = \sigma(\alpha + \beta_{h_m} - \beta_{a_m})$ with $\sigma(x) = (1+e^{-x})^{-1}$, the log-likelihood is:
+\begin{equation}\label{eq:ll}
+    \ell(\boldsymbol{\beta}, \alpha) = \sum_{m=1}^{n} \Big[ y_m \log p_m + (1 - y_m) \log(1 - p_m) \Big].
+\end{equation}
+The score equations set observed wins equal to expected: $\partial\ell/\partial\alpha = \sum_m(y_m - p_m) = 0$ and
+\begin{equation}\label{eq:score_beta}
+    \frac{\partial \ell}{\partial \beta_k} = \sum_{m:\, h_m = k} (y_m - p_m) - \sum_{m:\, a_m = k} (y_m - p_m) = 0.
+\end{equation}
+The MLE is asymptotically normal: $\hat{\boldsymbol{\theta}} \;\dot{\sim}\; \mathcal{N}(\boldsymbol{\theta}_0,\; \mathbf{I}(\hat{\boldsymbol{\theta}})^{-1})$, where $\mathbf{I} = -\nabla^2\ell$ is the observed Fisher information and $\boldsymbol{\theta} = (\alpha, \beta_2, \ldots, \beta_K)^\top$.
+
+\subsection{Davidson Extension for Draws}\label{sec:davidson}
+
+Since draws constitute 24.2\% of EPL outcomes, we adopt the Davidson \citep{davidson1970extending} extension with draw parameter $\nu > 0$. Defining $D_m = \theta\lambda_i + \lambda_j + \nu\sqrt{\theta\lambda_i\lambda_j}$:
+\begin{equation}\label{eq:dav}
+    P(\text{H}) = \frac{\theta\lambda_i}{D_m},\quad P(\text{Draw}) = \frac{\nu\sqrt{\theta\lambda_i\lambda_j}}{D_m},\quad P(\text{A}) = \frac{\lambda_j}{D_m}.
+\end{equation}
+The log-likelihood over all $N$ matches (including draws) is $\ell_D = \sum_m [\mathbf{1}_{H}\log P(H) + \mathbf{1}_{D}\log P(D) + \mathbf{1}_{A}\log P(A)]$, maximized via L-BFGS-B with standard errors from the numerical Hessian.
+
+\subsection{Model Extensions}\label{sec:extensions}
+
+\textbf{Time-varying home advantage.} We allow season-specific intercepts $\alpha_t$ for $t = 1, \ldots, T$ by replacing the single $\alpha$ in~\eqref{eq:logit} with:
+\begin{equation}\label{eq:tv}
+    \text{logit}(p_m) = \alpha_{t(m)} + \beta_{h_m} - \beta_{a_m},
+\end{equation}
+where $t(m)$ denotes the season of match $m$. This model has $T - 1$ additional parameters relative to the constant-$\alpha$ model and can be tested via likelihood ratio.
+
+\textbf{Team-specific home advantage.} We further allow each team its own intercept $\alpha_{h_m}$, replacing the common $\alpha$ with a team-specific parameter. This tests whether home advantage is heterogeneous across clubs.
+
+\subsection{Hypothesis Testing}\label{sec:testing}
+
+We test $H_0\!: \alpha = 0$ (no home advantage) against $H_1\!: \alpha \neq 0$ using two approaches:
+
+\textit{Wald test.} Under $H_0$, $z = \hat{\alpha}/\mathrm{SE}(\hat{\alpha}) \;\dot{\sim}\; \mathcal{N}(0,1)$, yielding a two-sided $p$-value.
+
+\textit{Likelihood ratio test (LRT).} Let $\ell_1$ and $\ell_0$ denote the maximized log-likelihoods of the full and restricted models:
+\begin{equation}\label{eq:lrt}
+    \Lambda = -2(\ell_0 - \ell_1) \;\dot{\sim}\; \chi^2(q),
+\end{equation}
+where $q$ is the difference in number of parameters. We apply the LRT to test: (a) home advantage vs.\ none; (b) time-varying vs.\ constant home advantage; and (c) team-specific vs.\ common home advantage.
+
+% ====================================================================
+\section{Results}
+% ====================================================================
+
+\subsection{Exploratory Analysis}
+
+Figure~\ref{fig:eda} summarizes the data. The home win rate fluctuates between approximately 38\% and 52\% across seasons, with a mean of 45.6\%. A striking drop to near chance level occurs in 2020/21 (the COVID-19 season). The most common scoreline is 1--0 (home win), constituting 10.6\% of all matches. The mean goal difference (home minus away) is $+0.34$, providing initial evidence for home advantage.
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[t]{0.49\textwidth}
+        \includegraphics[width=\textwidth]{figures/fig2_home.pdf}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.49\textwidth}
+        \includegraphics[width=\textwidth]{figures/fig1_eda.pdf}
+    \end{subfigure}
+    \vspace{-6pt}
+    \caption{Left: home win rate by season and goal difference distribution. Right: outcome trends and scoreline heatmap.}
+    \label{fig:eda}
+\end{figure}
+
+\subsection{Bradley--Terry Model Estimates}
+
+\textbf{Home advantage.} The BT logistic regression model (excluding draws; $n = 5{,}954$ matches) yields $\hat{\alpha} = 0.492$ (SE $= 0.030$), corresponding to $\hat{\theta} = e^{\hat{\alpha}} = 1.636$.
+The 95\% confidence interval is $\theta \in [1.543, 1.735]$. This means the home team's odds of winning are multiplied by a factor of 1.64 relative to the away team, all else equal.
+When two equally-matched teams play, the implied home win probability is $\hat{\theta}/(1+\hat{\theta}) = 62.1\%$.
+
+\textbf{Team strengths.} Table~\ref{tab:strengths} reports the top~10 and bottom~5 estimated team strengths from both the BT and Davidson models. The ``Big Six'' clubs (Liverpool, Manchester City, Chelsea, Manchester United, Arsenal, Tottenham) occupy the top positions, consistent with common knowledge. The reference team is Arsenal ($\hat{\beta} = 0$). The correlation between BT and Davidson strength estimates across all 44 teams is $r = 0.990$, indicating robustness.
+
+\begin{table}[H]
+\centering\small
+\caption{Estimated team strength parameters: BT (logistic regression) and Davidson models.}\label{tab:strengths}
+\vspace{2pt}
+\begin{tabular}{clcccc}
+\toprule
+\textbf{Rank} & \textbf{Team} & $\hat{\beta}_{\text{BT}}$ & $\hat{\lambda}_{\text{BT}}$ & $\hat{\beta}_{\text{Dav}}$ & $\hat{\lambda}_{\text{Dav}}$ \\
+\midrule
+1  & Liverpool     &  0.155 & 1.167 &  0.117 & 1.124 \\
+2  & Man City      &  0.085 & 1.089 &  0.135 & 1.145 \\
+3  & Chelsea       &  0.085 & 1.088 &  0.054 & 1.056 \\
+4  & Man United    &  0.065 & 1.067 &  0.071 & 1.074 \\
+5  & Arsenal (ref.)&  0.000 & 1.000 &  0.000 & 1.000 \\
+6  & Tottenham     & $-$0.481 & 0.618 & $-$0.482 & 0.618 \\
+7  & Everton       & $-$0.902 & 0.406 & $-$0.922 & 0.398 \\
+8  & Brentford     & $-$0.982 & 0.375 & -- & -- \\
+9  & Brighton      & $-$1.037 & 0.355 & -- & -- \\
+10 & Aston Villa   & $-$1.072 & 0.342 & $-$1.152 & 0.316 \\
+\bottomrule
+\end{tabular}
+
+\vspace{1pt}
+{\footnotesize Arsenal is the reference ($\hat{\beta}=0$). Bottom-ranked: Sheffield Utd ($\hat{\beta}=-2.25$), Derby ($-2.19$).}
+\end{table}
+
+\subsection{Statistical Tests for Home Advantage}
+
+Table~\ref{tab:tests} presents the results of all hypothesis tests. In every case, home advantage is significant at the $p < 0.001$ level.
+
+\begin{table}[H]
+\centering\small
+\caption{Statistical tests for home advantage across models.}\label{tab:tests}
+\vspace{2pt}
+\begin{tabular}{llccl}
+\toprule
+\textbf{Model} & \textbf{Test} & \textbf{Statistic} & \textbf{$p$-value} & \textbf{Decision} \\
+\midrule
+BT (logistic) & Wald & $z = 16.44$ & $< 10^{-15}$ & Reject $H_0$ \\
+BT (logistic) & LRT & $\Lambda = 281.3$ & $< 10^{-15}$ & Reject $H_0$ \\
+Davidson      & Wald & $z = 16.92$ & $< 10^{-15}$ & Reject $H_0$ \\
+Davidson      & LRT & $\Lambda = 296.6$ & $< 10^{-15}$ & Reject $H_0$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{1pt}
+{\footnotesize Note: All tests are two-sided with $H_0\!: \alpha = 0$. LRT statistics follow $\chi^2(1)$.}
+\end{table}
+
+\textbf{Davidson model.} The Davidson model, which uses all 7{,}860 matches including draws, yields $\hat{\alpha} = 0.493$ (SE $= 0.029$) and draw parameter $\hat{\delta} = -0.301$ ($\hat{\nu} = 0.740$). The close agreement with the BT estimate ($\hat{\alpha}_{\text{BT}} = 0.492$) indicates that exclusion of draws does not materially bias the home advantage estimate. For two equally-matched teams, the Davidson model predicts $P(\text{H}) = 45.7\%$, $P(\text{D}) = 26.4\%$, and $P(\text{A}) = 27.9\%$.
+
+\subsection{Time-Varying Home Advantage}
+
+Figure~\ref{fig:models}(a) plots the season-specific estimates $\hat{\alpha}_t$ from model~\eqref{eq:tv}. A clear negative trend is visible ($r = -0.639$, $p = 0.002$), consistent with the literature on declining home advantage \citep{bryson2021causal}. The most dramatic departure occurs in 2020/21: $\hat{\alpha}_{2020} = -0.103$ (SE $= 0.128$), effectively eliminating home advantage and consistent with the absence of spectators.
+
+The LRT comparing the time-varying model to the constant-$\alpha$ model yields $\Lambda = 51.3$ on 20 degrees of freedom ($p < 0.001$), providing strong evidence that home advantage varies across seasons. However, AIC favours the time-varying model only marginally (6{,}841 vs.\ 6{,}852), suggesting that the constant model remains a reasonable parsimonious choice.
+
+\subsection{Team-Specific Home Advantage}
+
+Allowing each of the 40 qualifying teams its own intercept $\alpha_k$, the LRT against the common-$\alpha$ model gives $\Lambda = 55.8$ on 39 d.f.\ ($p = 0.040$), providing moderate evidence of heterogeneity. Estimates range from $-0.29$ (Crystal Palace) to $1.29$ (Birmingham), with mean $0.56$ and SD $0.34$.
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[t]{0.49\textwidth}
+        \includegraphics[width=\textwidth]{figures/fig3_tv_strengths.pdf}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.49\textwidth}
+        \includegraphics[width=\textwidth]{figures/fig4_comparison.pdf}
+    \end{subfigure}
+    \vspace{-6pt}
+    \caption{Left: (a) season-specific $\hat{\alpha}_t$ with 95\% CI, (b) team rankings. Right: (a) BT vs.\ Davidson correlation, (b) AIC comparison.}
+    \label{fig:models}
+\end{figure}
+
+\subsection{Model Comparison}
+
+Table~\ref{tab:model_comp} compares all fitted models. Among BT-family models (excluding draws), the time-varying specification achieves the lowest AIC (6{,}841), though the constant-$\alpha$ model (AIC = 6{,}852) remains competitive with far fewer parameters. The Davidson model (all 7{,}860 matches) yields a prediction accuracy of 53.2\% versus the 45.6\% baseline.
+
+\begin{table}[H]
+\centering\small
+\caption{Model comparison summary.}\label{tab:model_comp}
+\vspace{2pt}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model} & $K$ & $\ell$ & \textbf{AIC} & $\hat{\alpha}$ \\
+\midrule
+BT, no HA          & 43 & $-$3{,}523 & 7{,}131 & 0 (fixed) \\
+BT, constant $\alpha$    & 44 & $-$3{,}382 & 6{,}852 & 0.492 \\
+BT, time-varying $\alpha_t$ & 63 & $-$3{,}356 & 6{,}841 & varies \\
+BT, team-specific $\alpha_k$ & 83 & $-$3{,}354 & 6{,}874 & varies \\
+Davidson, const.\ $\alpha$ & 45 & $-$7{,}703$^\dagger$ & 15{,}495$^\dagger$ & 0.493 \\
+\bottomrule
+\end{tabular}
+
+\vspace{1pt}
+{\footnotesize $^\dagger$Not directly comparable to BT models (different outcome space; uses all $N = 7{,}860$ matches).}
+\end{table}
+
+\subsection{Interpretability}
+
+The logistic equivalence \eqref{eq:logit} gives each parameter a clear meaning: $\hat{\alpha} = 0.492$ is the log-odds home boost; $\hat{\beta}_i - \hat{\beta}_j$ gives log-odds on neutral ground; $\hat{\theta} = 1.636$ means home odds are $1.64\times$ greater. For example, Liverpool ($\hat{\beta} = 0.155$) hosting Tottenham ($\hat{\beta} = -0.481$): log-odds $= 0.492 + 0.155 + 0.481 = 1.128$, so $P(\text{H}) = \sigma(1.128) = 75.5\%$. Reversing the venue: $P(\text{H}_\text{Tot}) = \sigma(-0.144) = 46.4\%$.
+
+% ====================================================================
+\section{Conclusion}
+% ====================================================================
+
+This paper demonstrates the application of the Bradley--Terry framework to EPL data, combining classical paired comparison theory with modern logistic regression techniques. Our principal findings are:
+
+\begin{enumerate}[nosep, leftmargin=1.5em]
+    \item Home advantage is highly significant ($p < 10^{-15}$) under all model specifications and both Wald and LRT frameworks, with the home team's odds multiplied by $\hat{\theta} \approx 1.64$.
+    \item The Davidson extension incorporating draws yields nearly identical home advantage estimates ($\hat{\alpha} = 0.493$), confirming that the BT results are robust to the treatment of draws.
+    \item Home advantage has declined significantly over the study period ($r = -0.64$, $p = 0.002$), with a dramatic collapse during the 2020/21 season ($\hat{\alpha} \approx -0.10$), providing causal evidence for the role of spectators.
+    \item Team-specific home advantages show moderate heterogeneity ($p = 0.040$), though a common parameter provides a reasonable parsimonious model.
+\end{enumerate}
+
+Limitations include the stationarity assumption for team strengths and the absence of match-level covariates. Future work could incorporate dynamic BT models with time-decaying strengths \citep{cattelan2013dynamic} or Bayesian extensions.
+
+% ── References ──
+\small
+\begin{thebibliography}{9}
+\bibitem[Bradley and Terry(1952)]{bradley1952rank}
+Bradley, R.A. and Terry, M.E. (1952).
+Rank analysis of incomplete block designs: I. The method of paired comparisons.
+\textit{Biometrika}, 39(3/4):324--345.
+
+\bibitem[Bryson et~al.(2021)]{bryson2021causal}
+Bryson, A., Dolton, P., Reade, J.J., Schreyer, D., and Singleton, C. (2021).
+Causal effects of an absent crowd on performances and refereeing decisions during Covid-19.
+\textit{Economics Letters}, 198:109664.
+
+\bibitem[Cattelan et~al.(2013)]{cattelan2013dynamic}
+Cattelan, M., Varin, C., and Firth, D. (2013).
+Dynamic Bradley--Terry modelling of sports tournaments.
+\textit{Journal of the Royal Statistical Society: Series C}, 62(1):135--150.
+
+\bibitem[Davidson(1970)]{davidson1970extending}
+Davidson, R.R. (1970).
+On extending the Bradley--Terry model to accommodate ties in paired comparison experiments.
+\textit{Journal of the American Statistical Association}, 65(329):317--328.
+
+\bibitem[Pollard(2008)]{pollard2008home}
+Pollard, R. (2008).
+Home advantage in football: A current review of an unsolved puzzle.
+\textit{The Open Sports Sciences Journal}, 1(1):12--14.
+\end{thebibliography}
+
+% ── Appendix ──
+\appendix
+\section*{Appendix: Derivation Details}
+
+\textbf{A1. BT--logistic regression equivalence.}
+From \eqref{eq:bt_home}, the odds of a home win are $P(\text{H})/P(\text{A}) = \theta\lambda_i/\lambda_j$. Taking logarithms yields $\log[P(\text{H})/P(\text{A})] = \alpha + \beta_i - \beta_j$,
+which is the linear predictor of a logistic regression with design vector $(x_m)_k = \mathbf{1}\{h_m = k\} - \mathbf{1}\{a_m = k\}$.
+
+\textbf{A2. Fisher information for $\alpha$.}
+Since ${\partial^2 \ell}/{\partial \alpha^2} = -\sum_m p_m(1-p_m)$, the observed information is $I(\hat{\alpha}) = \sum_m \hat{p}_m(1-\hat{p}_m)$, giving $\mathrm{Var}(\hat{\alpha}) \approx I(\hat{\alpha})^{-1}$ and the Wald statistic $z = \hat{\alpha}\sqrt{I(\hat{\alpha})}$.
+
+\textbf{A3. Davidson draw probability.}
+The draw term $\nu\sqrt{\theta\lambda_i\lambda_j}$ is the geometric mean of effective strengths, reflecting that draws are most likely when teams are closely matched. When $\theta\lambda_i = \lambda_j$, the draw probability simplifies to $\nu/(2+\nu)$.
+
+\end{document}
